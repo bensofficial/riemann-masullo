@@ -6813,6 +6813,45 @@ private theorem sLocalPWOrbital_bases_bounded_interpolation_leading (p : Vℚ)
   simp only [sub_zero, smul_eq_mul, zpow_add₀ hn', zpow_one, zpow_neg, zpow_natCast]
   field_simp [hn']
 
+/-- If every bounded scalar multiplier of a sequence is realized, the lifts of all
+its truncations are bounded in the quotient. The coordinate equations give the
+multiplier map a closed graph. -/
+private theorem sLocalPWOrbital_bases_bounded_interpolation_masks {E Q : Type*}
+    [AddCommGroup Q] [Module ℂ Q] [TopologicalSpace Q] [IsTopologicalAddGroup Q] [ContinuousSMul ℂ Q]
+    (hQ : IsFrechetTVS Q) (π : E → Q) (hπ : Surjective π) (D : ℕ → Q →L[ℂ] ℂ)
+    (sep : Injective (fun x : Q ↦ fun n ↦ D n x)) (b : ℕ → ℂ)
+    (h : ∀ a : BoundedContinuousFunction ℕ ℂ, ∃ y, ∀ n, D n y = b n * a n) :
+    ∃ K : Set E, Bornology.IsVonNBounded ℂ (π '' K) ∧ ∀ k : ℕ,
+      (fun i ↦ if i < k then b i else 0) ∈ closure ((fun x : E ↦ fun i ↦ D i (π x)) '' K) := by
+  choose f hf using h
+  let A : (BoundedContinuousFunction ℕ ℂ) →ₗ[ℂ] Q :=
+    { toFun := f
+      map_add' := fun a c ↦ sep (funext fun i ↦ by simp [hf, mul_add])
+      map_smul' := fun z a ↦ sep (funext fun i ↦ by simp [hf, mul_left_comm]) }
+  have hg := sLocalThetaPoleBound_zero_equiv_decay_closedGraph A (fun i ↦ D i)
+    (fun x y he ↦ sep (funext he)) (fun i ↦ (D i).continuous)
+    (fun i ↦ (continuous_const.mul (continuous_eval_const i)).congr
+      (fun a ↦ (hf a i).symm))
+  let P := (⊤ : Submodule ℂ (BoundedContinuousFunction ℕ ℂ))
+  let B := A.comp P.subtype
+  have hgraph : IsClosed (B.graph : Set (P × Q)) :=
+    hg.preimage (continuous_subtype_val.prodMap continuous_id)
+  have hcont := weilTest_continuous_of_isClosed_graph (isFrechetTVS_of_banach (BoundedContinuousFunction ℕ ℂ)) hQ
+    P isClosed_univ B hgraph
+  let M : (BoundedContinuousFunction ℕ ℂ) →L[ℂ] Q := ⟨A, hcont.comp (continuous_id.subtype_mk fun _ ↦ Submodule.mem_top)⟩
+  let ball := Metric.closedBall (0 : BoundedContinuousFunction ℕ ℂ) 1
+  refine ⟨π ⁻¹' (M '' ball), ((NormedSpace.isVonNBounded_closedBall ℂ (BoundedContinuousFunction ℕ ℂ) 1).image M).subset
+    (image_preimage_subset _ _), fun k ↦ subset_closure ?_⟩
+  let u : ℕ → ℂ := fun n ↦ if n < k then 1 else 0
+  have hu (n : ℕ) : ‖u n‖ ≤ 1 := by dsimp [u]; split <;> simp
+  let a := BoundedContinuousFunction.ofNormedAddCommGroupDiscrete u 1 hu
+  obtain ⟨x, hx⟩ := hπ (M a)
+  refine ⟨x, ⟨a, (mem_closedBall_zero_iff.mpr ((BoundedContinuousFunction.norm_le zero_le_one).mpr hu)), hx.symm⟩,
+    funext fun i ↦ ?_⟩
+  change D i (π x) = _
+  rw [hx, show D i (M a) = b i * u i from hf a i]
+  simp [u, mul_ite]
+
 private def commonPrimeEulerDenominator (u : ℂ) (k : ℕ) (t : ℝ) : ℂ :=
   1 - u * Complex.exp (-(k : ℂ) * Complex.I * (t : ℂ))
 
@@ -7215,45 +7254,6 @@ theorem sLocalPWOrbital_eulerBounds_of_firstLaurentRatio_twoPrimes
       have hsum : K v ≤ ∑ v : T, K v := Finset.single_le_sum (fun i _ ↦ hK i) (Finset.mem_univ v)
       exact hsum.trans ((le_add_of_nonneg_left zero_le_one).trans (le_add_of_nonneg_right (by positivity)))
     exact (hbase v j hv).trans (hKv.trans (le_mul_of_one_le_right hM hWk))
-
-/-- If every bounded scalar multiplier of a sequence is realized, the lifts of all
-its truncations are bounded in the quotient. The coordinate equations give the
-multiplier map a closed graph. -/
-private theorem sLocalPWOrbital_bases_bounded_interpolation_masks {E Q : Type*}
-    [AddCommGroup Q] [Module ℂ Q] [TopologicalSpace Q] [IsTopologicalAddGroup Q] [ContinuousSMul ℂ Q]
-    (hQ : IsFrechetTVS Q) (π : E → Q) (hπ : Surjective π) (D : ℕ → Q →L[ℂ] ℂ)
-    (sep : Injective (fun x : Q ↦ fun n ↦ D n x)) (b : ℕ → ℂ)
-    (h : ∀ a : BoundedContinuousFunction ℕ ℂ, ∃ y, ∀ n, D n y = b n * a n) :
-    ∃ K : Set E, Bornology.IsVonNBounded ℂ (π '' K) ∧ ∀ k : ℕ,
-      (fun i ↦ if i < k then b i else 0) ∈ closure ((fun x : E ↦ fun i ↦ D i (π x)) '' K) := by
-  choose f hf using h
-  let A : (BoundedContinuousFunction ℕ ℂ) →ₗ[ℂ] Q :=
-    { toFun := f
-      map_add' := fun a c ↦ sep (funext fun i ↦ by simp [hf, mul_add])
-      map_smul' := fun z a ↦ sep (funext fun i ↦ by simp [hf, mul_left_comm]) }
-  have hg := sLocalThetaPoleBound_zero_equiv_decay_closedGraph A (fun i ↦ D i)
-    (fun x y he ↦ sep (funext he)) (fun i ↦ (D i).continuous)
-    (fun i ↦ (continuous_const.mul (continuous_eval_const i)).congr
-      (fun a ↦ (hf a i).symm))
-  let P := (⊤ : Submodule ℂ (BoundedContinuousFunction ℕ ℂ))
-  let B := A.comp P.subtype
-  have hgraph : IsClosed (B.graph : Set (P × Q)) :=
-    hg.preimage (continuous_subtype_val.prodMap continuous_id)
-  have hcont := weilTest_continuous_of_isClosed_graph (isFrechetTVS_of_banach (BoundedContinuousFunction ℕ ℂ)) hQ
-    P isClosed_univ B hgraph
-  let M : (BoundedContinuousFunction ℕ ℂ) →L[ℂ] Q := ⟨A, hcont.comp (continuous_id.subtype_mk fun _ ↦ Submodule.mem_top)⟩
-  let ball := Metric.closedBall (0 : BoundedContinuousFunction ℕ ℂ) 1
-  refine ⟨π ⁻¹' (M '' ball), ((NormedSpace.isVonNBounded_closedBall ℂ (BoundedContinuousFunction ℕ ℂ) 1).image M).subset
-    (image_preimage_subset _ _), fun k ↦ subset_closure ?_⟩
-  let u : ℕ → ℂ := fun n ↦ if n < k then 1 else 0
-  have hu (n : ℕ) : ‖u n‖ ≤ 1 := by dsimp [u]; split <;> simp
-  let a := BoundedContinuousFunction.ofNormedAddCommGroupDiscrete u 1 hu
-  obtain ⟨x, hx⟩ := hπ (M a)
-  refine ⟨x, ⟨a, (mem_closedBall_zero_iff.mpr ((BoundedContinuousFunction.norm_le zero_le_one).mpr hu)), hx.symm⟩,
-    funext fun i ↦ ?_⟩
-  change D i (π x) = _
-  rw [hx, show D i (M a) = b i * u i from hf a i]
-  simp [u, mul_ite]
 
 /-- A unit triangular change of a bounded number of jet orders preserves the range of
 rapidly decreasing sequences if its entries grow polynomially and all rows in a block
