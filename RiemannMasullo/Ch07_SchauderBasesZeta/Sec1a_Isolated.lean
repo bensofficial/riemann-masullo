@@ -1,7 +1,7 @@
 module
 
-public import RiemannMasullo.Ch07_SchauderBasesZeta.Sec1a
 public import RiemannMasullo.Ch04_PeriodicSchauderBases.Sec2
+public import RiemannMasullo.Ch07_SchauderBasesZeta.Sec1a
 
 import Mathlib.Analysis.PSeries
 import Mathlib.RingTheory.RamificationInertia.Inertia
@@ -1169,7 +1169,11 @@ theorem rapidDecay_div_summable_iff_polyLowerBound (D : ℤ → ℂ) :
             rw [pow_add]
             field_simp [hc.ne', hbase.ne']
 
+end RiemannMasullo.Isolated
+
 /-! ## Periodic distributions on a pole lattice -/
+
+namespace RiemannMasullo.Isolated
 
 section PeriodicDistributions
 
