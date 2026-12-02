@@ -1856,6 +1856,16 @@ theorem rapidSequence_mem_iff (a : (Fin 1 → ℤ) → ℂ) :
     rw [← ENNReal.ofReal_tsum_of_nonneg (hw j) (h j)]
     exact ENNReal.ofReal_lt_top
 
+/-- In the rank-one enumeration, a defining seminorm is the weighted absolute sum. -/
+theorem rapidDecaySequenceSeminorm_rankOne_eq (a : RapidDecaySequence 1) (j : ℕ) :
+    rapidDecaySequenceSeminorm j a = ∑' n, latticeWeight n ^ j * ‖a (latticeIndex n)‖ := by
+  change (rapidDecaySequenceBound j a.val).toReal = _
+  rw [rapidBound_eq, ENNReal.tsum_toReal_eq (fun _ ↦ ENNReal.ofReal_ne_top)]
+  apply tsum_congr
+  intro n
+  exact ENNReal.toReal_ofReal (mul_nonneg (pow_nonneg
+    (zero_le_one.trans (latticeWeight_bounds n).1) _) (norm_nonneg _))
+
 private theorem rapidSeminorm_eq (a : RapidDecaySequence 1) (j : ℕ) :
     rapidDecaySequenceSeminorm j a = ∑' n, latticeWeight n ^ j * ‖a (latticeIndex n)‖ := by
   change (rapidDecaySequenceBound j a.val).toReal = _
@@ -1905,7 +1915,7 @@ private theorem rapidSynthesisEquiv (hX : IsFrechetTVS X) (hp : WithSeminorms p)
     (hsep : ∀ x, (∀ n, c n x = 0) → x = 0)
     (hgrowth : ∀ i, ∃ (C : ℝ) (k : ℕ), ∀ n, p i (b n) ≤ C * latticeWeight n ^ k)
     (hdecay : ∀ (j : ℕ) (x : X), ∃ C : ℝ, ∀ n, latticeWeight n ^ j * ‖c n x‖ ≤ C) :
-    Nonempty (X ≃L[ℂ] RapidDecaySequence 1) := by
+    ∃ e : X ≃L[ℂ] RapidDecaySequence 1, ∀ x n, e x (latticeIndex n) = c n x := by
   classical
   let : UniformSpace X := IsTopologicalAddGroup.rightUniformSpace X
   have : IsUniformAddGroup X := isUniformAddGroup_of_addCommGroup
@@ -1983,14 +1993,19 @@ private theorem rapidSynthesisEquiv (hX : IsFrechetTVS X) (hp : WithSeminorms p)
     (fun _ ↦ Subset.rfl) (fun a ↦ ⟨0, a, rfl⟩) A hsurj
   let d : R ≃L[ℂ] X :=
     { e with continuous_toFun := A.continuous, continuous_invFun := e.toEquiv.continuous_symm_iff.mpr hop }
-  exact ⟨d.symm⟩
+  refine ⟨d.symm, fun x n ↦ ?_⟩
+  have h := hc (d.symm x) n
+  change c n (d (d.symm x)) = d.symm x (latticeIndex n) at h
+  rw [d.apply_symm_apply] at h
+  exact h.symm
 
 end RapidSynthesis
 
-/-- Paper: Remark 4.2.2.6, p. 173. The circle Schwartz space is topologically
-and linearly isomorphic to the space of rapidly decreasing integer sequences. -/
-theorem cyclicSchwartz_equiv_rapidDecay :
-    Nonempty (S ≃L[ℂ] RapidDecaySequence 1) := by
+/-- Paper: Remark 4.2.2.6, p. 173. The topological linear isomorphism between the circle
+Schwartz space and the rapidly decreasing integer sequences is given by Fourier coefficients. -/
+theorem cyclicSchwartz_fourierEquiv_rapidDecay :
+    ∃ e : S ≃L[ℂ] RapidDecaySequence 1,
+      ∀ f n, e f (latticeIndex n) = cyclicFourierCoeff (freq n) f := by
   let : T2Space S := elementarySchwartz_t2
   let b := cyclicExponential ∘ freq
   let c := cyclicFourierCoeff ∘ freq
@@ -2034,6 +2049,12 @@ theorem cyclicSchwartz_equiv_rapidDecay :
         (zero_le_one.trans (latticeWeight_bounds n).1) hw j) (norm_nonneg _)).trans ?_
       exact h.trans (le_add_of_nonneg_left (norm_nonneg _))
 
+/-- Paper: Remark 4.2.2.6, p. 173. The circle Schwartz space is topologically
+and linearly isomorphic to the space of rapidly decreasing integer sequences. -/
+theorem cyclicSchwartz_equiv_rapidDecay :
+    Nonempty (S ≃L[ℂ] RapidDecaySequence 1) :=
+  ⟨cyclicSchwartz_fourierEquiv_rapidDecay.choose⟩
+
 /-- Paper: Remark 4.2.2.6, p. 173. The real Schwartz space is topologically
 and linearly isomorphic to the space of rapidly decreasing sequences. -/
 theorem realSchwartz_equiv_rapidDecay :
@@ -2045,8 +2066,9 @@ theorem realSchwartz_equiv_rapidDecay :
   let c (n : ℕ) := (innerSL ℂ (B n)).comp J
   have hc (n : ℕ) (f : 𝓢(V, ℂ)) : c n f = B.repr (J f) n := (B.repr_apply_apply _ _).symm
   let e : V ≃L[ℝ] ℝ := PiLp.equivOfUnique 2 ℝ _
-  suffices h : Nonempty (𝓢(V, ℂ) ≃L[ℂ] RapidDecaySequence 1) from
-    ⟨(schwartzChangeVariable ℂ e).trans h.some⟩
+  suffices h : ∃ J : 𝓢(V, ℂ) ≃L[ℂ] RapidDecaySequence 1,
+      ∀ f n, J f (latticeIndex n) = c n f from
+    ⟨(schwartzChangeVariable ℂ e).trans h.choose⟩
   apply rapidSynthesisEquiv (euclideanSchwartz_frechet 1) (schwartz_withSeminorms ℂ V ℂ) b c
   · intro n m
     rw [hc, hb, B.repr_self]
