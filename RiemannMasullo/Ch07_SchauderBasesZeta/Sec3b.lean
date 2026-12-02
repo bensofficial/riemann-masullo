@@ -1464,6 +1464,126 @@ theorem sLocalPWTests_unitTranslate_mem_iff_of_box {X Y : ℝ} (a : (SAdeleRing 
     simpa only [hcancel] using move a⁻¹ haInv _ h
   · exact move a (fun z ↦ (ha z).mp) f
 
+private theorem sLocalPW_unitTranslate_inv (a : (SAdeleRing F T)ˣ) (f : B(T)) :
+    schwartzBruhatUnitTranslate a⁻¹ (schwartzBruhatUnitTranslate a f) = f := by
+  apply Subtype.ext
+  funext x
+  change f (Multiplicative.ofAdd (a.inv * (a.val * x.toAdd))) = f (Multiplicative.ofAdd x.toAdd)
+  simp only [← mul_assoc, a.inv_val, one_mul]
+
+/-- Paper: Definition 7.3.2.1(1), p. 351. If translation changes one S-adelic
+Fourier box to another, the translation also identifies their images in any larger
+finite stage T.
+Reconstruction: Use the integer-indicator transition and translate by the same idele
+at both stages. -/
+theorem sLocalPWTests_transition_unitTranslate_mem_iff_of_box (hST : S ⊆ T)
+    {X Y : ℝ} (u : (integralAdelesOutside F S)ˣ) (f : B(T)) :
+    let g := integralIdeleInsertion F S u
+    let a := Units.map (adeleProjection F S).toMonoidHom g
+    let b := Units.map (adeleProjection F T).toMonoidHom g
+    (∀ z : SAdeleRing F S, a.val * z ∈ sLocalPWBox S Y ↔ z ∈ sLocalPWBox S X) →
+      (schwartzBruhatUnitTranslate b f ∈ sLocalPWTests hST (sLocalPWBox S X) ↔
+        f ∈ sLocalPWTests hST (sLocalPWBox S Y)) := by
+  intro g a b hbox
+  have move {small large : ℝ} (v : (integralAdelesOutside F S)ˣ) (k : B(T)) :
+      let d := integralIdeleInsertion F S v
+      let a' := Units.map (adeleProjection F S).toMonoidHom d
+      let b' := Units.map (adeleProjection F T).toMonoidHom d
+      (∀ z : SAdeleRing F S, a'.val * z ∈ sLocalPWBox S large ↔ z ∈ sLocalPWBox S small) →
+      k ∈ sLocalPWTests hST (sLocalPWBox S large) →
+        schwartzBruhatUnitTranslate b' k ∈ sLocalPWTests hST (sLocalPWBox S small) := by
+    intro d a' b' hchange hk
+    obtain ⟨j, rfl, hc, hsupport⟩ := (mem_sLocalPWTests hST (sLocalPWBox S large) k).mp hk
+    have hj : j ∈ sLocalPWTests (S := S) le_rfl (sLocalPWBox S large) :=
+      (mem_sLocalPWTests le_rfl (sLocalPWBox S large) j).mpr
+        ⟨j, sLocalAbsolutePW_transition_self j, hc, hsupport⟩
+    have ht := (sLocalPWTests_unitTranslate_mem_iff_of_box a' hchange j).mpr hj
+    obtain ⟨j', hj', hc', hsupport'⟩ :=
+      (mem_sLocalPWTests le_rfl (sLocalPWBox S small) _).mp ht
+    rw [sLocalAbsolutePW_transition_self] at hj'
+    refine (mem_sLocalPWTests hST (sLocalPWBox S small) _).mpr ⟨j', ?_, hc', hsupport'⟩
+    exact (congrArg (sAdeleSchwartzTransition F hST) hj').trans
+      (testTransition_translate_eq hST v j)
+  constructor
+  · intro hf
+    have hboxInv (z : SAdeleRing F S) :
+        (a⁻¹).val * z ∈ sLocalPWBox S X ↔ z ∈ sLocalPWBox S Y := by
+      change a.inv * z ∈ sLocalPWBox S X ↔ z ∈ sLocalPWBox S Y
+      have h := (hbox (a.inv * z)).symm
+      simpa only [← mul_assoc, a.val_inv, one_mul] using h
+    have haInv : Units.map (adeleProjection F S).toMonoidHom
+        (integralIdeleInsertion F S u⁻¹) = a⁻¹ := by
+      simp only [a, g, map_inv]
+    have hbInv : Units.map (adeleProjection F T).toMonoidHom
+        (integralIdeleInsertion F S u⁻¹) = b⁻¹ := by
+      simp only [b, g, map_inv]
+    have h := move u⁻¹ (schwartzBruhatUnitTranslate b f)
+      (by simpa only [haInv] using hboxInv) hf
+    simpa only [hbInv, sLocalPW_unitTranslate_inv] using h
+  · exact move u f hbox
+
+/-- Paper: Equation (7.2.2.3), p. 340. Translation by a local idele preserves
+and detects vanishing at zero before and after the additive Fourier transform. -/
+theorem sAdelePolarSubspace_unitTranslate_mem_iff (a : (SAdeleRing F T)ˣ) (f : B(T)) :
+    schwartzBruhatUnitTranslate a f ∈ sAdelePolarSubspace F T ↔
+      f ∈ sAdelePolarSubspace F T := by
+  have move (b : (SAdeleRing F T)ˣ) (k : B(T)) (hk : k ∈ sAdelePolarSubspace F T) :
+      schwartzBruhatUnitTranslate b k ∈ sAdelePolarSubspace F T := by
+    obtain ⟨h0, h1⟩ := (mem_sAdelePolarSubspace _).mp hk
+    obtain ⟨r, hr⟩ := sLocalAbsolutePW_translate_fourier b
+    refine (mem_sAdelePolarSubspace _).mpr ⟨?_, ?_⟩
+    · rw [schwartzBruhatUnitTranslate_apply, mul_zero]
+      exact h0
+    · rw [hr k 0, mul_zero, h1, mul_zero]
+  constructor
+  · intro h
+    simpa only [sLocalPW_unitTranslate_inv] using move a⁻¹ _ h
+  · exact move a f
+
+/-- Paper: (11.3.1.3)–(11.3.1.4), p. 494. Translation to a different S-adelic
+Fourier box intertwines the polar test spaces after insertion into any finite T-stage.
+Reconstruction: The S-idele acts through its image at T, with components one at new places. -/
+theorem sLocalPolarPWTests_transition_unitTranslate_mem_iff_of_box (hST : S ⊆ T)
+    {X Y : ℝ} (u : (integralAdelesOutside F S)ˣ) (f : B(T)) :
+    let g := integralIdeleInsertion F S u
+    let a := Units.map (adeleProjection F S).toMonoidHom g
+    let b := Units.map (adeleProjection F T).toMonoidHom g
+    (∀ z : SAdeleRing F S, a.val * z ∈ sLocalPWBox S Y ↔ z ∈ sLocalPWBox S X) →
+      (schwartzBruhatUnitTranslate b f ∈ sLocalPWTests hST (sLocalPWBox S X) ⊓
+          sAdelePolarSubspace F T ↔
+        f ∈ sLocalPWTests hST (sLocalPWBox S Y) ⊓ sAdelePolarSubspace F T) := by
+  intro g a b hbox
+  exact and_congr (sLocalPWTests_transition_unitTranslate_mem_iff_of_box hST u f hbox)
+    (sAdelePolarSubspace_unitTranslate_mem_iff b f)
+
+/-- Paper: (11.3.1.3)–(11.3.1.4), p. 494. Every two positive S-adelic Fourier
+widths give equivalent polar test spaces after transition to any finite T-stage.
+Reconstruction: One idele works for every T containing S. -/
+theorem exists_sLocalPolarPWTests_transition_unitTranslate {X Y : ℝ}
+    (hX : 0 < X) (hY : 0 < Y) :
+    ∃ u : (integralAdelesOutside F S)ˣ, ∀ {T : Finset V} (hST : S ⊆ T) (f : B(T)),
+      let b := Units.map (adeleProjection F T).toMonoidHom (integralIdeleInsertion F S u)
+      schwartzBruhatUnitTranslate b f ∈ sLocalPWTests hST (sLocalPWBox S X) ⊓
+          sAdelePolarSubspace F T ↔
+        f ∈ sLocalPWTests hST (sLocalPWBox S Y) ⊓ sAdelePolarSubspace F T := by
+  obtain ⟨a, hbox⟩ := exists_sLocalPWBox_dilation (F := F) (S := S) hX hY
+  let g := sIdeleInsertion F S a
+  have hg : g ∈ Set.range (integralIdeleInsertion F S) := by
+    apply (mem_range_integralIdeleInsertion F S g).mpr
+    intro v hv
+    have hinv : g⁻¹ = sIdeleInsertion F S a⁻¹ := (map_inv _ _).symm
+    change g.val.2 v ∈ _ ∧ (g⁻¹).val.2 v ∈ _
+    change (sIdeleInsertion F S a).val.2 v ∈ _ ∧ (g⁻¹).val.2 v ∈ _
+    rw [hinv, (sIdeleInsertion_apply F S a).2.2 v hv,
+      (sIdeleInsertion_apply F S a⁻¹).2.2 v hv]
+    exact ⟨one_mem _, one_mem _⟩
+  obtain ⟨u, hu⟩ := hg
+  have ha : Units.map (adeleProjection F S).toMonoidHom g = a :=
+    Units.ext (Prod.ext (sIdeleInsertion_apply F S a).1
+      (funext (sIdeleInsertion_apply F S a).2.1))
+  refine ⟨u, fun hST f ↦ sLocalPolarPWTests_transition_unitTranslate_mem_iff_of_box hST u f ?_⟩
+  simpa only [hu, ha] using hbox
+
 /-- A level built from a Fourier region that is stable under shrinking by ideles of absolute
 value at least one at the infinite places and one at the finite places is preserved by the
 classes of norm at least one. The norm-one part of a class acts by a scalar, and the remaining
